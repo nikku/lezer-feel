@@ -696,17 +696,33 @@ export class VariableContext {
   }
 
   /**
-   * Non-destructively merges two contexts (or their values)
-   * with each other, returning the result.
+   * Non-destructively merges two contexts or their values.
+   *
+   * Pairs are memoized for the duration of a merge, so repeated pairs
+   * share a result and their properties (including getters) are read once.
    *
    * @param {ContextValue} context
    * @param {ContextValue} other
+   * @param {Map<any, Map<any, any>>} [seen] memoized pairs, for shared and cyclic contexts
    *
    * @return {ContextValue} merged context value
    */
-  static __merge(context, other) {
+  static __merge(context, other, seen = new Map()) {
+
+    let seenOther = seen.get(context);
+
+    if (seenOther?.has(other)) {
+      return seenOther.get(other);
+    }
 
     const merged = Object.assign({}, this.__unwrap(context));
+
+    if (!seenOther) {
+      seenOther = new Map();
+      seen.set(context, seenOther);
+    }
+
+    seenOther.set(other, merged);
 
     for (const [ key, value ] of Object.entries(this.__unwrap(other))) {
       if (value instanceof ValueProducer) {
@@ -719,7 +735,7 @@ export class VariableContext {
       if (has(merged, key)) {
 
         // deep merge nested contexts
-        merged[key] = this.__merge(merged[key], value);
+        merged[key] = this.__merge(merged[key], value, seen);
         continue;
       }
 

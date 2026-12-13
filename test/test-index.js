@@ -1,7 +1,8 @@
 import {
   parser,
   trackVariables,
-  normalizeContextKey
+  normalizeContextKey,
+  VariableContext
 } from 'lezer-feel';
 
 import {
@@ -124,6 +125,56 @@ describe('lezer-feel', function() {
 
     // then
     configuredParser.parse('a + b + c+d');
+  });
+
+
+  describe('should parse with cyclic context', function() {
+
+    function parse(context, expression) {
+      return parser.configure({
+        contextTracker: trackVariables(context)
+      }).parse(expression);
+    }
+
+    const c = { a: 1 };
+    c.self = c;
+
+    const l = /** @type {any[]} */ ([ 1 ]);
+    l.push(l);
+
+
+    it('list of self-referencing contexts', function() {
+      expect(parse({ c }, '[c, c]')).to.exist;
+    });
+
+
+    it('list of self-referencing lists', function() {
+      expect(parse({ l }, '[l, l]')).to.exist;
+    });
+
+
+    it('if expression', function() {
+      expect(parse({ c }, 'if true then c else c')).to.exist;
+    });
+
+
+    it('filter on self-referencing root context', function() {
+      expect(parse(c, 'self[1]')).to.exist;
+      expect(parse({ l, '1': l }, 'l[1]')).to.exist;
+    });
+
+
+    it('mutually referencing contexts', function() {
+
+      // given
+      const a = {};
+      const b = { x: a };
+      a.x = b;
+
+      // then
+      expect(parse({ a, b }, '[a, b]')).to.exist;
+    });
+
   });
 
 
@@ -410,6 +461,57 @@ describe('lezer-feel', function() {
 
       // then
       configuredParser.parse('foo +  100.baa--- + woop + yup + other.nested.thing');
+    });
+
+  });
+
+
+  describe('VariableContext#merge', function() {
+
+    it('should merge shared contexts', function() {
+
+      // given
+      function createShared(key) {
+
+        let context = { [ key ]: true };
+
+        for (let i = 0; i < 24; i++) {
+          context = { a: context, b: context };
+        }
+
+        return context;
+      }
+
+      // when
+      let merged = new VariableContext(createShared('left')).merge(createShared('right'));
+
+      // then
+      for (let i = 0; i < 24; i++) {
+        expect(merged.get('a').getKeys()).to.eql(merged.get('b').getKeys());
+
+        merged = merged.get('b');
+      }
+
+      expect(merged.getKeys()).to.eql([ 'left', 'right' ]);
+    });
+
+
+    it('should preserve both input key sets through mutual cycles', function() {
+
+      // given
+      const left = { left: true };
+      left.x = { leftNested: true, x: left };
+      const right = { right: true };
+      right.x = { rightNested: true, x: right };
+
+      // when
+      const merged = new VariableContext(left).merge(right);
+
+      // then
+      expect(merged.getKeys()).to.have.members([ 'left', 'right', 'x' ]);
+      expect(merged.get('x').getKeys()).to.have.members([ 'leftNested', 'rightNested', 'x' ]);
+      expect(merged.get('x').get('x').getKeys()).to.have.members([ 'left', 'right', 'x' ]);
+      expect(merged.get('x').get('x').get('x').getKeys()).to.have.members([ 'leftNested', 'rightNested', 'x' ]);
     });
 
   });
