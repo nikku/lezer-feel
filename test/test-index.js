@@ -127,6 +127,56 @@ describe('lezer-feel', function() {
   });
 
 
+  describe('should parse with cyclic context', function() {
+
+    function parse(context, expression) {
+      return parser.configure({
+        contextTracker: trackVariables(context)
+      }).parse(expression);
+    }
+
+    const c = { a: 1 };
+    c.self = c;
+
+    const l = /** @type {any[]} */ ([ 1 ]);
+    l.push(l);
+
+
+    it('list of self-referencing contexts', function() {
+      expect(parse({ c }, '[c, c]')).to.exist;
+    });
+
+
+    it('list of self-referencing lists', function() {
+      expect(parse({ l }, '[l, l]')).to.exist;
+    });
+
+
+    it('if expression', function() {
+      expect(parse({ c }, 'if true then c else c')).to.exist;
+    });
+
+
+    it('filter on self-referencing root context', function() {
+      expect(parse(c, 'self[1]')).to.exist;
+      expect(parse({ l, '1': l }, 'l[1]')).to.exist;
+    });
+
+
+    it('mutually referencing contexts', function() {
+
+      // given
+      const a = {};
+      const b = { x: a };
+      a.x = b;
+
+      // then
+      expect(parse({ a, b }, '[a, b]')).to.exist;
+    });
+
+  });
+
+
   describe('should parse with large context', function() {
 
     /**

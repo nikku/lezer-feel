@@ -701,12 +701,26 @@ export class VariableContext {
    *
    * @param {ContextValue} context
    * @param {ContextValue} other
+   * @param {Map<any, Map<any, any>>} [seen] already merged pairs, to support cyclic contexts
    *
    * @return {ContextValue} merged context value
    */
-  static __merge(context, other) {
+  static __merge(context, other, seen = new Map()) {
+
+    let seenOther = seen.get(context);
+
+    if (seenOther?.has(other)) {
+      return seenOther.get(other);
+    }
 
     const merged = Object.assign({}, this.__unwrap(context));
+
+    if (!seenOther) {
+      seenOther = new Map();
+      seen.set(context, seenOther);
+    }
+
+    seenOther.set(other, merged);
 
     for (const [ key, value ] of Object.entries(this.__unwrap(other))) {
       if (value instanceof ValueProducer) {
@@ -719,7 +733,7 @@ export class VariableContext {
       if (has(merged, key)) {
 
         // deep merge nested contexts
-        merged[key] = this.__merge(merged[key], value);
+        merged[key] = this.__merge(merged[key], value, seen);
         continue;
       }
 
