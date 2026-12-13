@@ -128,50 +128,6 @@ describe('lezer-feel', function() {
   });
 
 
-  describe('should merge contexts', function() {
-
-    it('should merge shared sibling contexts independently', function() {
-
-      // given
-      const left = { left: true };
-      let reads = 0;
-      const right = {
-        get shape() {
-          return { [ ++reads === 1 ? 'first' : 'second' ]: true };
-        }
-      };
-
-      // when
-      const merged = new VariableContext({ a: left, b: left }).merge({ a: right, b: right });
-
-      // then
-      expect(reads).to.equal(2);
-      expect(merged.get('a').get('shape').getKeys()).to.eql([ 'first' ]);
-      expect(merged.get('b').get('shape').getKeys()).to.eql([ 'second' ]);
-    });
-
-
-    it('should preserve both input key sets through mutual cycles', function() {
-
-      // given
-      const left = { left: true };
-      left.x = { leftNested: true, x: left };
-      const right = { right: true };
-      right.x = { rightNested: true, x: right };
-
-      // when
-      const merged = new VariableContext(left).merge(right);
-
-      // then
-      expect(merged.getKeys()).to.have.members([ 'left', 'right', 'x' ]);
-      expect(merged.get('x').getKeys()).to.have.members([ 'leftNested', 'rightNested', 'x' ]);
-      expect(merged.get('x').get('x').getKeys()).to.have.members([ 'left', 'right', 'x' ]);
-      expect(merged.get('x').get('x').get('x').getKeys()).to.have.members([ 'leftNested', 'rightNested', 'x' ]);
-    });
-
-  });
-
-
   describe('should parse with cyclic context', function() {
 
     function parse(context, expression) {
@@ -505,6 +461,50 @@ describe('lezer-feel', function() {
 
       // then
       configuredParser.parse('foo +  100.baa--- + woop + yup + other.nested.thing');
+    });
+
+  });
+
+
+  describe('VariableContext#merge', function() {
+
+    it('should merge shared sibling contexts independently', function() {
+
+      // given
+      const left = { left: true };
+      let reads = 0;
+      const right = {
+        get shape() {
+          return { [ ++reads === 1 ? 'first' : 'second' ]: true };
+        }
+      };
+
+      // when
+      const merged = new VariableContext({ a: left, b: left }).merge({ a: right, b: right });
+
+      // then
+      expect(reads).to.equal(2);
+      expect(merged.get('a').get('shape').getKeys()).to.eql([ 'first' ]);
+      expect(merged.get('b').get('shape').getKeys()).to.eql([ 'second' ]);
+    });
+
+
+    it('should preserve both input key sets through mutual cycles', function() {
+
+      // given
+      const left = { left: true };
+      left.x = { leftNested: true, x: left };
+      const right = { right: true };
+      right.x = { rightNested: true, x: right };
+
+      // when
+      const merged = new VariableContext(left).merge(right);
+
+      // then
+      expect(merged.getKeys()).to.have.members([ 'left', 'right', 'x' ]);
+      expect(merged.get('x').getKeys()).to.have.members([ 'leftNested', 'rightNested', 'x' ]);
+      expect(merged.get('x').get('x').getKeys()).to.have.members([ 'left', 'right', 'x' ]);
+      expect(merged.get('x').get('x').get('x').getKeys()).to.have.members([ 'leftNested', 'rightNested', 'x' ]);
     });
 
   });
