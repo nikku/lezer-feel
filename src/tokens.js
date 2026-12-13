@@ -701,7 +701,7 @@ export class VariableContext {
    *
    * @param {ContextValue} context
    * @param {ContextValue} other
-   * @param {Map<any, Map<any, any>>} [seen] already merged pairs, to support cyclic contexts
+   * @param {Map<any, Map<any, any>>} [seen] in-progress pairs, to support cyclic contexts
    *
    * @return {ContextValue} merged context value
    */
@@ -739,6 +739,8 @@ export class VariableContext {
 
       merged[key] = value;
     }
+
+    seenOther.delete(other);
 
     return merged;
   }
