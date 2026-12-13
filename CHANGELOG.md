@@ -7,6 +7,7 @@ All notable changes to [lezer-feel](https://github.com/nikku/lezer-feel) are doc
 ___Note:__ Yet to be released changes appear here._
 
 * `FIX`: prevent stack overflow when merging cyclic contexts ([#106](https://github.com/nikku/lezer-feel/pull/106))
+* `FIX`: speed up merging contexts that share nested contexts ([#106](https://github.com/nikku/lezer-feel/pull/106))
 * `DEPS`: update to `@lezer/highlight@1.2.5`
 * `DEPS`: update to `@lezer/lr@1.4.12`
 

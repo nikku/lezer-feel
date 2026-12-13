@@ -699,9 +699,12 @@ export class VariableContext {
    * Non-destructively merges two contexts (or their values)
    * with each other, returning the result.
    *
+   * Within a merge, each pair of values is merged once and the
+   * result is shared wherever that pair occurs again.
+   *
    * @param {ContextValue} context
    * @param {ContextValue} other
-   * @param {Map<any, Map<any, any>>} [seen] in-progress pairs, to support cyclic contexts
+   * @param {Map<any, Map<any, any>>} [seen] already merged pairs, to support shared and cyclic contexts
    *
    * @return {ContextValue} merged context value
    */
@@ -739,8 +742,6 @@ export class VariableContext {
 
       merged[key] = value;
     }
-
-    seenOther.delete(other);
 
     return merged;
   }

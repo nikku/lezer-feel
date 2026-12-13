@@ -468,24 +468,31 @@ describe('lezer-feel', function() {
 
   describe('VariableContext#merge', function() {
 
-    it('should merge shared sibling contexts independently', function() {
+    it('should merge shared contexts', function() {
 
       // given
-      const left = { left: true };
-      let reads = 0;
-      const right = {
-        get shape() {
-          return { [ ++reads === 1 ? 'first' : 'second' ]: true };
+      function createShared(key) {
+
+        let context = { [ key ]: true };
+
+        for (let i = 0; i < 24; i++) {
+          context = { a: context, b: context };
         }
-      };
+
+        return context;
+      }
 
       // when
-      const merged = new VariableContext({ a: left, b: left }).merge({ a: right, b: right });
+      let merged = new VariableContext(createShared('left')).merge(createShared('right'));
 
       // then
-      expect(reads).to.equal(2);
-      expect(merged.get('a').get('shape').getKeys()).to.eql([ 'first' ]);
-      expect(merged.get('b').get('shape').getKeys()).to.eql([ 'second' ]);
+      for (let i = 0; i < 24; i++) {
+        expect(merged.get('a').getKeys()).to.eql(merged.get('b').getKeys());
+
+        merged = merged.get('b');
+      }
+
+      expect(merged.getKeys()).to.eql([ 'left', 'right' ]);
     });
 
 
