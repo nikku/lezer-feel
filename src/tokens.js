@@ -696,17 +696,14 @@ export class VariableContext {
   }
 
   /**
-   * Non-destructively merges two contexts (or their values)
-   * with each other, returning the result.
+   * Non-destructively merges two contexts or their values.
    *
-   * Within a merge, each pair of values is merged once and the
-   * result is shared wherever that pair occurs again. As a consequence,
-   * repeated occurrences of a pair yield the identical object, and
-   * their properties (including getters) are read only once.
+   * Pairs are memoized for the duration of a merge, so repeated pairs
+   * share a result and their properties (including getters) are read once.
    *
    * @param {ContextValue} context
    * @param {ContextValue} other
-   * @param {Map<any, Map<any, any>>} [seen] already merged pairs, to support shared and cyclic contexts
+   * @param {Map<any, Map<any, any>>} [seen] memoized pairs, for shared and cyclic contexts
    *
    * @return {ContextValue} merged context value
    */
