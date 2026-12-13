@@ -700,7 +700,9 @@ export class VariableContext {
    * with each other, returning the result.
    *
    * Within a merge, each pair of values is merged once and the
-   * result is shared wherever that pair occurs again.
+   * result is shared wherever that pair occurs again. As a consequence,
+   * repeated occurrences of a pair yield the identical object, and
+   * their properties (including getters) are read only once.
    *
    * @param {ContextValue} context
    * @param {ContextValue} other
