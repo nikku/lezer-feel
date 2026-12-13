@@ -6,10 +6,13 @@ All notable changes to [lezer-feel](https://github.com/nikku/lezer-feel) are doc
 
 ___Note:__ Yet to be released changes appear here._
 
+## 3.1.0
+
 * `FEAT`: improve merge speed with shared nested contexts ([#106](https://github.com/nikku/lezer-feel/pull/106))
 * `FIX`: prevent stack overflow when merging cyclic contexts ([#106](https://github.com/nikku/lezer-feel/pull/106))
 * `DEPS`: update to `@lezer/highlight@1.2.5`
 * `DEPS`: update to `@lezer/lr@1.4.13`
+* `DEPS`: update to `min-dash@5.1.0`
 
 ## 3.0.1
 
