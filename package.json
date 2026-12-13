@@ -30,7 +30,7 @@
   },
   "dependencies": {
     "@lezer/highlight": "^1.2.5",
-    "@lezer/lr": "^1.4.12",
+    "@lezer/lr": "^1.4.13",
     "min-dash": "^5.1.0"
   },
   "engines": {

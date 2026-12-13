@@ -9,7 +9,7 @@ ___Note:__ Yet to be released changes appear here._
 * `FEAT`: improve merge speed with shared nested contexts ([#106](https://github.com/nikku/lezer-feel/pull/106))
 * `FIX`: prevent stack overflow when merging cyclic contexts ([#106](https://github.com/nikku/lezer-feel/pull/106))
 * `DEPS`: update to `@lezer/highlight@1.2.5`
-* `DEPS`: update to `@lezer/lr@1.4.12`
+* `DEPS`: update to `@lezer/lr@1.4.13`
 
 ## 3.0.1
 
