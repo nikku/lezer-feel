@@ -6,6 +6,8 @@ All notable changes to [lezer-feel](https://github.com/nikku/lezer-feel) are doc
 
 ___Note:__ Yet to be released changes appear here._
 
+* `FEAT`: improve parsing speed with long names in context ([#110](https://github.com/nikku/lezer-feel/pull/110))
+
 ## 3.1.0
 
 * `FEAT`: improve merge speed with shared nested contexts ([#106](https://github.com/nikku/lezer-feel/pull/106))

@@ -498,10 +498,12 @@ const dateTimeIdentifiers = Object.keys(dateTimeLiterals);
  * @returns {string[]}
  */
 function getPrefixes(str) {
-  const prefixes = [];
-  for (let i = 1; i <= str.length; i++) {
+  const prefixes = [ str ];
+
+  for (let i = str.indexOf(' '); i !== -1; i = str.indexOf(' ', i + 1)) {
     prefixes.push(str.substring(0, i));
   }
+
   return prefixes;
 }
 
