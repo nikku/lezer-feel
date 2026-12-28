@@ -859,4 +859,105 @@ describe('custom context', function() {
 
   });
 
+
+  describe('should be used for local names', function() {
+
+    /**
+     * @param { string } expression
+     * @param { Record<string, any> } [context]
+     *
+     * @return { string[] } names set on the custom context
+     */
+    function definedNames(expression, context = {}) {
+
+      const names = [];
+
+      class RecordingContext extends EntriesContext {
+        set(key, value) {
+          names.push(key);
+
+          return super.set(key, value);
+        }
+      }
+
+      parser.configure({
+        contextTracker: trackVariables(toEntriesContextValue(context), RecordingContext),
+        strict: true
+      }).parse(expression);
+
+      return names;
+    }
+
+
+    it('context entry', function() {
+
+      // when
+      const names = definedNames('{ a+: 1 }');
+
+      // then
+      // set on both, the scope and the resulting context
+      expect(names).to.eql([ 'a +', 'a +' ]);
+    });
+
+
+    it('for iterator', function() {
+
+      // when
+      const names = definedNames('for a+ in [ 1 ] return a+');
+
+      // then
+      expect(names).to.include.members([ 'a +', 'partial' ]);
+    });
+
+
+    it('quantified iterator', function() {
+
+      // when
+      const names = definedNames('some a+ in [ 1 ] satisfies a+ > 1');
+
+      // then
+      expect(names).to.include('a +');
+    });
+
+
+    it('function parameter', function() {
+
+      // when
+      const names = definedNames('function(a+) a+');
+
+      // then
+      expect(names).to.include('a +');
+    });
+
+
+    it('filter item', function() {
+
+      // when
+      const names = definedNames('[ 1 ][ item > 1 ]');
+
+      // then
+      expect(names).to.include('item');
+    });
+
+
+    it('filter, merging item with outer names', function() {
+
+      // given
+      const contextTracker = trackVariables(toEntriesContextValue({
+        a: { 'b+': 1 },
+        list: { a: { 'c+': 1 } }
+      }), EntriesContext);
+
+      // when
+      const tree = parser.configure({
+        contextTracker,
+        strict: true
+      }).parse('list[ a.b+ = a.c+ ]');
+
+      // then
+      expect(tree.toString()).not.to.include('ArithmeticExpression');
+    });
+
+  });
+
 });
