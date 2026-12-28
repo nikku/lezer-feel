@@ -264,10 +264,7 @@ function parseSpaces(input, offset) {
  * @return { { token: string, offset: number, term: number } | null }
  */
 function parseName(input, variables) {
-  const {
-    keys,
-    prefixes
-  } = variables.contextCache();
+  const { names } = variables;
 
   const start = variables.tokens;
 
@@ -302,7 +299,9 @@ function parseName(input, variables) {
 
     const name = [ ...start, ...tokens ].join(' ');
 
-    if (keys.has(name)) {
+    const binding = names.find(name);
+
+    if (binding) {
       const token = tokens[0];
 
       nextMatch = {
@@ -312,7 +311,7 @@ function parseName(input, variables) {
       };
     }
 
-    if (prefixes.has(name)) {
+    if (binding !== undefined) {
       continue;
     }
 
@@ -481,85 +480,155 @@ const dateTimeLiterals = {
 const dateTimeIdentifiers = Object.keys(dateTimeLiterals);
 
 /**
- * @typedef { {
- *   keys: Set<string>,
- *   prefixes: Set<string>,
- *   originalMap: Map<string, string>
- * } } ContextCache
+ * Provides the value of a name, `null` marks a prefix of a longer name.
  *
- * @typedef { WeakMap<VariableContext, ContextCache> } CacheMap
+ * @typedef { (() => any) | null } Binding
  */
 
 /**
- * Get all prefixes for a given string.
- * Used to build a prefix set for fast startsWith() checks.
+ * The names visible in a scope, on top of those visible in the parent.
  *
- * @param {string} str
- * @returns {string[]}
+ * Never modified once created, as the parser may explore
+ * alternatives that start from the same scope.
  */
-function getPrefixes(str) {
-  const prefixes = [ str ];
+class Names {
 
-  for (let i = str.indexOf(' '); i !== -1; i = str.indexOf(' ', i + 1)) {
-    prefixes.push(str.substring(0, i));
+  /**
+   * @param { Map<string, Binding> } bindings
+   * @param { typeof VariableContext } Context
+   * @param { Names | null } [parent]
+   */
+  constructor(bindings, Context, parent = null) {
+
+    // combine levels of similar size, so that
+    // <n> names end up in no more than log(n) levels
+    while (parent && parent.bindings.size <= bindings.size) {
+      const combined = new Map(parent.bindings);
+
+      for (const [ name, binding ] of bindings) {
+        bind(combined, name, binding);
+      }
+
+      bindings = combined;
+      parent = parent.parent;
+    }
+
+    this.bindings = bindings;
+    this.Context = Context;
+    this.parent = parent;
   }
 
-  return prefixes;
+  /**
+   * Return binding for a normalized name, or `undefined` if there is none.
+   *
+   * @param { string } name
+   *
+   * @return { Binding | undefined }
+   */
+  find(name) {
+    let result;
+
+    for (let names = /** @type { Names | null } */ (this); names; names = names.parent) {
+      const binding = names.bindings.get(name);
+
+      if (binding) {
+        return binding;
+      }
+
+      if (binding === null) {
+        result = binding;
+      }
+    }
+
+    return result;
+  }
+
+  /**
+   * Define a name, hiding an existing one.
+   *
+   * @param { string } name
+   * @param { any } value
+   *
+   * @return { Names }
+   */
+  define(name, value) {
+    const context = this.Context.of(undefined).set(name, value);
+
+    return new Names(createBindings(context), this.Context, this);
+  }
+
+  /**
+   * Add names of the given context, merging their values with existing ones.
+   *
+   * @param { ContextValue } context
+   *
+   * @return { Names }
+   */
+  extend(context) {
+    const bindings = createBindings(this.Context.of(context));
+
+    for (const [ name, binding ] of bindings) {
+      const existing = this.find(name);
+
+      if (binding && existing) {
+
+        // merge right away, to not pile up with nested scopes
+        const merged = this.Context.of(existing(), binding());
+
+        bindings.set(name, () => merged);
+      }
+    }
+
+    return new Names(bindings, this.Context, this);
+  }
+
+  /**
+   * Create from the names of the given context.
+   *
+   * @param { ContextValue } context
+   * @param { typeof VariableContext } Context
+   *
+   * @return { Names }
+   */
+  static of(context, Context) {
+    return new Names(createBindings(Context.of(context)), Context);
+  }
 }
 
 /**
- * @param {string} key
- * @param {ContextCache} cache
+ * @param { VariableContext } context
  *
- * @return {ContextCache} cache
+ * @return { Map<string, Binding> }
  */
-function cacheKey(key, cache) {
-  const normalizedKey = normalizeContextKey(key);
-  const prefixes = getPrefixes(normalizedKey);
+function createBindings(context) {
 
-  cache.keys.add(normalizedKey);
-
-  for (const prefix of prefixes) {
-    cache.prefixes.add(prefix);
-  }
-
-  cache.originalMap.set(normalizedKey, key);
-
-  return cache;
-}
-
-/**
- * Compute the normalized keys cache for a context.
- *
- * @param {VariableContext} context
- *
- * @returns {ContextCache}
- */
-function computeContextCache(context) {
-
-  const cache = createContextCache();
+  /** @type { Map<string, Binding> } */
+  const bindings = new Map();
 
   for (const key of context.getKeys()) {
-    cacheKey(key, cache);
+    const name = normalizeContextKey(key);
+
+    bindings.set(name, () => context.get(key));
+
+    for (let i = name.indexOf(' '); i !== -1; i = name.indexOf(' ', i + 1)) {
+      bind(bindings, name.substring(0, i), null);
+    }
   }
 
-  return cache;
+  return bindings;
 }
 
-
 /**
- * Copy an existing context cache
+ * Bind name, ensuring that a prefix does not hide an actual name.
  *
- * @param {ContextCache} [from]
- *
- * @returns {ContextCache}
+ * @param { Map<string, Binding> } bindings
+ * @param { string } name
+ * @param { Binding } binding
  */
-function createContextCache(from) {
-  return {
-    keys: new Set(from?.keys),
-    prefixes: new Set(from?.prefixes),
-    originalMap: new Map(from?.originalMap)
-  };
+function bind(bindings, name, binding) {
+  if (binding || !bindings.has(name)) {
+    bindings.set(name, binding);
+  }
 }
 
 /**
@@ -756,11 +825,10 @@ class Variables {
    *   name?: string,
    *   tokens?: string[],
    *   children?: Variables[],
-   *   parent: Variables | null
-   *   context: VariableContext,
+   *   parent?: Variables | null
+   *   names: Names,
    *   value?: any,
-   *   raw?: any,
-   *   __cache?: CacheMap
+   *   raw?: any
    * } } options
    */
   constructor({
@@ -768,48 +836,17 @@ class Variables {
     tokens = [],
     children = [],
     parent = null,
-    context,
+    names,
     value,
-    raw,
-    __cache
+    raw
   }) {
     this.name = name;
     this.tokens = tokens;
     this.children = children;
     this.parent = parent;
-    this.context = context;
+    this.names = names;
     this.value = value;
     this.raw = raw;
-    this.__cache = __cache;
-  }
-
-  /**
-   * Get the root Variables instance by traversing up the parent chain.
-   *
-   * @returns {Variables}
-   */
-  get root() {
-    let current = /** @type {Variables} */ (this);
-    while (current.parent) {
-      current = current.parent;
-    }
-    return current;
-  }
-
-  /**
-   * Get the root Variables instance by traversing up the parent chain.
-   *
-   * @returns {CacheMap}
-   */
-  get cache() {
-
-    const root = this.root;
-
-    if (!root.__cache) {
-      root.__cache = new WeakMap();
-    }
-
-    return root.__cache;
   }
 
   enterScope(name) {
@@ -819,7 +856,7 @@ class Variables {
       parent: this
     });
 
-    LOG_VARS && console.log('[%s] enter', childScope.path, childScope.context);
+    LOG_VARS && console.log('[%s] enter', childScope.path, childScope.names);
 
     return childScope;
   }
@@ -827,12 +864,12 @@ class Variables {
   exitScope(str) {
 
     if (!this.parent) {
-      LOG_VARS && console.log('[%s] NO exit %o\n%s', this.path, this.context, indent(str, '  '));
+      LOG_VARS && console.log('[%s] NO exit %o\n%s', this.path, this.names, indent(str, '  '));
 
       return this;
     }
 
-    LOG_VARS && console.log('[%s] exit %o\n%s', this.path, this.context, indent(str, '  '));
+    LOG_VARS && console.log('[%s] exit %o\n%s', this.path, this.names, indent(str, '  '));
 
     return this.parent.pushChild(this);
   }
@@ -874,24 +911,6 @@ class Variables {
     }
   }
 
-  /**
-   * Get or compute the context cache for fast retrieval
-   * of keys, prefixes and original mappings.
-   *
-   * @returns {ContextCache}
-   */
-  contextCache() {
-
-    let cache = this.cache.get(this.context);
-    if (!cache) {
-      cache = computeContextCache(this.context);
-
-      this.cache.set(this.context, cache);
-    }
-
-    return cache;
-  }
-
   get path() {
     return this.parent?.path?.concat(' > ', this.name) || this.name;
   }
@@ -903,21 +922,13 @@ class Variables {
    * @return { any } value
    */
   get(variable) {
-    const normalizedVariable = variable && normalizeContextKey(variable);
-
-    const contextKey = this.contextCache().originalMap.get(normalizedVariable);
-
-    if (typeof contextKey === 'undefined') {
-      return undefined;
-    }
-
-    const val = this.context.get(contextKey);
+    const val = variable && this.names.find(normalizeContextKey(variable))?.();
 
     if (val instanceof ValueProducer) {
       return val.get(this);
-    } else {
-      return val;
     }
+
+    return val;
   }
 
   resolveName(name) {
@@ -1000,19 +1011,8 @@ class Variables {
 
     LOG_VARS && console.log('[%s] define <%s=%s>', this.path, name, value);
 
-    const oldContext = this.context;
-    const newContext = oldContext.set(name, value);
-
-    const oldCache = this.cache.get(oldContext) || computeContextCache(oldContext);
-    const newCache = cacheKey(
-      name,
-      createContextCache(oldCache)
-    );
-
-    this.cache.set(newContext, newCache);
-
     return this.assign({
-      context: newContext
+      names: this.names.define(name, value)
     });
   }
 
@@ -1037,7 +1037,7 @@ class Variables {
   of(options = {}) {
 
     const defaultOptions = {
-      context: this.context,
+      names: this.names,
       parent: this.parent
     };
 
@@ -1053,41 +1053,15 @@ class Variables {
    *   tokens?: string[],
    *   children?: Variables[],
    *   parent?: Variables | null
-   *   context: VariableContext,
+   *   names: Names,
    *   value?: any,
-   *   raw?: any,
-   *   __cache?: CacheMap
+   *   raw?: any
    * } } options
    *
    * @return {Variables}
    */
   static of(options) {
-
-    const {
-      name,
-      tokens = [],
-      children = [],
-      parent = null,
-      context,
-      value,
-      raw,
-      __cache
-    } = options;
-
-    if (!context) {
-      throw new Error('must provide <context>');
-    }
-
-    return new Variables({
-      name,
-      tokens: [ ...tokens ],
-      children: [ ...children ],
-      context,
-      parent,
-      value,
-      raw,
-      __cache
-    });
+    return new Variables(options);
   }
 
 }
@@ -1145,7 +1119,7 @@ function wrap(variables, scopeName, code) {
 export function trackVariables(context = {}, Context = VariableContext) {
 
   const start = Variables.of({
-    context: Context.of(context)
+    names: Names.of(context, Context)
   });
 
   return new ContextTracker({
@@ -1211,30 +1185,31 @@ export function trackVariables(context = {}, Context = VariableContext) {
 
         const {
           children: currentChildren,
-          context: currentContext,
+          names: currentNames,
         } = variables;
 
         const children = currentChildren.slice(0, -1);
         const lastChild = last(currentChildren);
 
-        let newContext = null;
+        const context = lastChild?.computedValue();
+
+        let names = currentNames;
 
         if (term === pathExpressionStart) {
-          newContext = Context.of(lastChild?.computedValue());
+          names = Names.of(context, Context);
         }
 
         if (term === filterExpressionStart) {
-          newContext = Context.of(
-            currentContext,
-            lastChild?.computedValue()
-          ).set('item', lastChild?.computedValue());
+          names = currentNames
+            .extend(context)
+            .define('item', context);
         }
 
         return variables
           .assign({ children })
           .enterScope(prefixedStart)
           .pushChild(lastChild)
-          .assign({ context: newContext || currentContext });
+          .assign({ names });
       }
 
       // @ts-expect-error internal method
