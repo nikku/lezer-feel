@@ -514,6 +514,34 @@ describe('lezer-feel', function() {
       expect(merged.get('x').get('x').get('x').getKeys()).to.have.members([ 'leftNested', 'rightNested', 'x' ]);
     });
 
+
+    it('should merge deeply nested contexts', function() {
+
+      // given
+      const depth = 20000;
+
+      function createNested(key) {
+
+        let context = { [ key ]: true };
+
+        for (let i = 0; i < depth; i++) {
+          context = { nested: context };
+        }
+
+        return context;
+      }
+
+      // when
+      let merged = new VariableContext(createNested('left')).merge(createNested('right'));
+
+      // then
+      for (let i = 0; i < depth; i++) {
+        merged = merged.get('nested');
+      }
+
+      expect(merged.getKeys()).to.eql([ 'left', 'right' ]);
+    });
+
   });
 
 

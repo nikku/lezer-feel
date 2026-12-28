@@ -709,40 +709,55 @@ export class VariableContext {
    */
   static __merge(context, other, seen = new Map()) {
 
-    let seenOther = seen.get(context);
+    /**
+     * Merges to complete; tracked explicitly, as recursion
+     * overflows the stack with deeply nested contexts.
+     *
+     * @type { [ merged: any, other: any ][] }
+     */
+    const pending = [];
 
-    if (seenOther?.has(other)) {
-      return seenOther.get(other);
-    }
+    const merge = (context, other) => {
 
-    const merged = Object.assign({}, this.__unwrap(context));
+      let seenOther = seen.get(context);
 
-    if (!seenOther) {
-      seenOther = new Map();
-      seen.set(context, seenOther);
-    }
-
-    seenOther.set(other, merged);
-
-    for (const [ key, value ] of Object.entries(this.__unwrap(other))) {
-      if (value instanceof ValueProducer) {
-
-        // keep value producers in tact
-        merged[key] = value;
-        continue;
+      if (seenOther?.has(other)) {
+        return seenOther.get(other);
       }
 
-      if (has(merged, key)) {
+      const merged = Object.assign({}, this.__unwrap(context));
 
-        // deep merge nested contexts
-        merged[key] = this.__merge(merged[key], value, seen);
-        continue;
+      if (!seenOther) {
+        seenOther = new Map();
+        seen.set(context, seenOther);
       }
 
-      merged[key] = value;
+      seenOther.set(other, merged);
+      pending.push([ merged, this.__unwrap(other) ]);
+
+      return merged;
+    };
+
+    // sub-classes may customize how nested contexts merge
+    const mergeNested = this.__merge === VariableContext.__merge
+      ? merge
+      : (context, other) => this.__merge(context, other, seen);
+
+    const result = merge(context, other);
+
+    for (let next; (next = pending.pop());) {
+      const [ merged, other ] = next;
+
+      for (const [ key, value ] of Object.entries(other)) {
+
+        // keep value producers in tact, deep merge nested contexts
+        merged[key] = !(value instanceof ValueProducer) && has(merged, key)
+          ? mergeNested(merged[key], value)
+          : value;
+      }
     }
 
-    return merged;
+    return result;
   }
 
 }
