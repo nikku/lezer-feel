@@ -8,6 +8,7 @@ ___Note:__ Yet to be released changes appear here._
 
 * `FEAT`: improve parsing speed with long names in context ([#110](https://github.com/nikku/lezer-feel/pull/110))
 * `FEAT`: improve parsing speed with large contexts ([#110](https://github.com/nikku/lezer-feel/pull/110))
+* `FEAT`: improve parsing speed of context literals ([#110](https://github.com/nikku/lezer-feel/pull/110))
 
 ## 3.1.0
 

@@ -1252,11 +1252,11 @@ export function trackVariables(context = {}, Context = VariableContext) {
         const name = parts[0];
         const value = last(parts);
 
+        const context = variables.value || Context.of(undefined);
+
         return wrap(variables, 'ContextEntry', code).assign(
           {
-            value: Context
-              .of(variables.value)
-              .set(name?.computedValue(), value?.computedValue())
+            value: context.set(name?.computedValue(), value?.computedValue())
           }
         );
       }
