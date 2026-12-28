@@ -1098,6 +1098,12 @@ class Variables {
  * @return { string } normalizedName
  */
 export function normalizeContextKey(name) {
+
+  // fast path: nothing to normalize
+  if (/^\w+$/.test(name)) {
+    return name;
+  }
+
   return name.replace(/\s*([./\-'+]|\*\*?)\s*/g, ' $1 ').replace(/\s{2,}/g, ' ').trim();
 }
 
