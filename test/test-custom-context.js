@@ -238,7 +238,7 @@ describe('custom context', function() {
 
   describe('should allow retrieval of context value', function() {
 
-    function computedValue(expression, context = {}, dialect = 'feel') {
+    function computedValue(expression, context = {}, dialect) {
 
       const contextTracker = trackVariables(toEntriesContextValue(context), EntriesContext);
 

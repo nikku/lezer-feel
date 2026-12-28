@@ -12,6 +12,7 @@ ___Note:__ Yet to be released changes appear here._
 * `FEAT`: improve parsing speed with large contexts ([#110](https://github.com/nikku/lezer-feel/pull/110))
 * `FEAT`: improve parsing speed of context literals ([#110](https://github.com/nikku/lezer-feel/pull/110))
 * `FEAT`: improve parsing speed with many local names ([#110](https://github.com/nikku/lezer-feel/pull/110))
+* `DEPS`: update to `@lezer/lr@1.4.14`
 
 ## 3.1.0
 
