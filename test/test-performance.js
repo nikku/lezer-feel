@@ -54,6 +54,29 @@ describe('performance', function() {
     expression: '('.repeat(size) + '1' + ')'.repeat(size)
   })));
 
+
+  it('should be linear in filter depth', verifyLinear(200, size => {
+    const context = { x: 1 };
+    context.a = context;
+
+    return {
+      context,
+      expression: 'a['.repeat(size) + 'x' + ']'.repeat(size)
+    };
+  }));
+
+
+  it('should be linear in number of parameters', verifyLinear(125, size => ({
+    context: {},
+    expression: `function(${ createNames(size).join(', ') }) 1`
+  })));
+
+
+  it('should be linear in number of iterators', verifyLinear(150, size => ({
+    context: {},
+    expression: `for ${ createNames(size).map(name => `${name} in [ 1 ]`).join(', ') } return 1`
+  })));
+
 });
 
 
@@ -107,4 +130,8 @@ function createContext(size, createName) {
   return Object.fromEntries(
     Array.from({ length: size }, (_, i) => [ createName(i), i ])
   );
+}
+
+function createNames(size) {
+  return Array.from({ length: size }, (_, i) => `name${i}`);
 }
