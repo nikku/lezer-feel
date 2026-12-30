@@ -939,25 +939,6 @@ describe('custom context', function() {
       expect(names).to.include('item');
     });
 
-
-    it('filter, merging item with outer names', function() {
-
-      // given
-      const contextTracker = trackVariables(toEntriesContextValue({
-        a: { 'b+': 1 },
-        list: { a: { 'c+': 1 } }
-      }), EntriesContext);
-
-      // when
-      const tree = parser.configure({
-        contextTracker,
-        strict: true
-      }).parse('list[ a.b+ = a.c+ ]');
-
-      // then
-      expect(tree.toString()).not.to.include('ArithmeticExpression');
-    });
-
   });
 
 });

@@ -66,6 +66,17 @@ describe('performance', function() {
   }));
 
 
+  it('should be linear in number of names overridden by filter', verifyLinear(100, size => {
+    const shared = createContext(size, i => `name${i}`);
+    const list = Object.fromEntries(createNames(size).map(name => [ name, shared ]));
+
+    return {
+      context: { ...list, list },
+      expression: 'list[1]'
+    };
+  }));
+
+
   it('should be linear in number of parameters', verifyLinear(125, size => ({
     context: {},
     expression: `function(${ createNames(size).join(', ') }) 1`

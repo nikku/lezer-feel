@@ -6,6 +6,8 @@ All notable changes to [lezer-feel](https://github.com/nikku/lezer-feel) are doc
 
 ___Note:__ Yet to be released changes appear here._
 
+* `FIX`: improve parsing speed of filters that override many names ([#111](https://github.com/nikku/lezer-feel/pull/111))
+
 ## 3.2.0
 
 * `FEAT`: improve parsing speed with long names in context ([#110](https://github.com/nikku/lezer-feel/pull/110))
