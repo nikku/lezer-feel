@@ -1276,6 +1276,62 @@ Expressions(
 )
 
 
+# FilterExpression (merging names) { "context": { "a": { "b+": 1 }, "list": { "a": { "c+": 1 } } } }
+
+list[ a.b+ = a.c+ ]
+
+==>
+
+Expression(
+  FilterExpression(VariableName(...),"[",
+    Comparison(
+      PathExpression(VariableName(...),PathName(...)),
+      CompareOp,
+      PathExpression(VariableName(...),PathName(...))
+    ),
+  "]")
+)
+
+
+# FilterExpression (merging names, nested) { "context": { "a": { "b+": 1 }, "outer": { "a": { "c+": 1 }, "inner": { "a": { "d+": 1 } } } } }
+
+outer[ inner[ [ a.b+, a.c+, a.d+ ] = 1 ] ]
+
+==>
+
+Expression(
+  FilterExpression(VariableName(...),"[",
+    FilterExpression(VariableName(...),"[",
+      Comparison(
+        List("[",
+          PathExpression(VariableName(...),PathName(...)),
+          PathExpression(VariableName(...),PathName(...)),
+          PathExpression(VariableName(...),PathName(...)),
+        "]"),
+        CompareOp,
+        NumericLiteral
+      ),
+    "]"),
+  "]")
+)
+
+
+# FilterExpression (merging names, outside of filter) { "context": { "a": { "b+": 1 }, "list": { "a": { "c+": 1 } } } }
+
+[ list[ a.c+ = 1 ], a.c+ 1 ]
+
+==>
+
+Expression(
+  List("[",
+    FilterExpression(VariableName(...),"[",
+      Comparison(PathExpression(VariableName(...),PathName(...)),CompareOp,NumericLiteral),
+    "]"),
+    ArithmeticExpression(PathExpression(VariableName(...),PathName(...)),ArithOp,NumericLiteral),
+  "]")
+)
+
+
 # FilterExpression (special)
 
 [ { a+: 1 } ][ a+ > 2]

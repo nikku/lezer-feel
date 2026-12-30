@@ -571,11 +571,10 @@ class Names {
       const existing = this.find(name);
 
       if (binding && existing) {
+        let merged;
 
-        // merge right away, to not pile up with nested scopes
-        const merged = this.Context.of(existing(), binding());
-
-        bindings.set(name, () => merged);
+        // merge on first read only
+        bindings.set(name, () => merged ??= this.Context.of(existing(), binding()));
       }
     }
 
